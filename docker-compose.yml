@@ -1,0 +1,36 @@
+# 컨테이너 정의, 포트, 볼륨, 네트워크 등 설정  mysql(DB) + app => 내부 통신은 DNS 호스트명으로 통신한다
+# 멀티 컨테이너 통합 = docker-compose
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: root1234
+      MYSQL_DATABASE: devops
+      MYSQL_USER: devops
+      MYSQL_PASSWORD: devops1234
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql  # docker compose down -v 볼륨까지 삭제
+    # DB 준비상태{healthcheck} 점검 설정 : 컨테이너가 쿼리 응답이 가능한지 5초마다 확인 최대 20회
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-proot1234"]
+      interval: 5s # 5초간격
+      timeout: 5s  # 응답대기 제한시간 5초
+      retries: 20  # 최대 20회
+
+  app:
+    build: .
+    image: devops-demo:v1
+    ports:
+      - "8080:8080"
+    environment:
+      DB_URL: jdbc:mysql://mysql:3306/devops?useSSL=false&allowPublicKeyRetrieval=true
+      DB_USER: devops
+      DB_PASSWORD: devops1234
+    depends_on: # 서비스 실행 순서 정의
+      mysql:
+        condition: service_healthy
+
+volumes:
+  mysql-data:
